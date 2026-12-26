@@ -12,12 +12,53 @@
 //   - ครอบแอปด้วย QueryClientProvider ใน main.tsx ก่อน
 //   - ลบ useEffect และ state 3 ตัว ใช้ useQuery({ queryKey: ["items"], queryFn: getItems })
 //
-// CP3 ใส่ <AddForm /> เหนือบรรทัดสรุป แล้วเขียน mutation ใน AddForm.tsx และ EquipmentRow.tsx
+import { useEffect, useState } from "react";
+import type { Equipment } from "./types";
+import { getItems } from "./api";
+import { listAvailable } from "./domain/borrowRules";
+import { EquipmentList } from "./components/EquipmentList";
 
+// CP3 ใส่ <AddForm /> เหนือบรรทัดสรุป แล้วเขียน mutation ใน AddForm.tsx และ EquipmentRow.tsx
 export default function App() {
+  const [items, setItems] = useState<Equipment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function load() {
+      try {
+        const data = await getItems();
+        if (!ignore) setItems(data);
+      } catch (err) {
+        if (!ignore) setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   return (
     <main>
       <h1>ระบบยืม-คืนอุปกรณ์</h1>
+      {loading ? (
+        <p>กำลังโหลด...</p>
+      ) : error ? (
+        <p role="alert">{error}</p>
+      ) : (
+        <>
+          <p>
+            มีอุปกรณ์ {items.length} รายการ · ว่าง {listAvailable(items).length}
+          </p>
+          <EquipmentList items={items} />
+        </>
+      )}
     </main>
   );
 }
